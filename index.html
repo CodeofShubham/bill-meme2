@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Petty Refund — Emotional Compensation Invoice Generator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for crisp receipt PNG export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono, Space Mono, and Caveat for handwritten notes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Space Mono"', 'monospace'],
+            receipt: ['"Space Mono"', '"JetBrains Mono"', '"Courier Prime"', 'monospace'],
+            hand: ['"Caveat"', 'cursive'],
+          },
+          colors: {
+            desk: '#F3EDE2',
+            deskDark: '#E6DEC8',
+            card: '#FBF8F3',
+            cardWell: '#EFE8DB',
+            ink: '#241E1A',
+            inkMuted: '#6B5E53',
+            terracotta: '#C85A32',
+            terracottaHover: '#B04A25',
+            paper: '#FAF7F0',
+            stampRed: '#C92A2A',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Warm Lived-In Linen Desk Texture */
+    body {
+      background-color: #F3EDE2;
+      background-image: 
+        radial-gradient(rgba(139, 118, 92, 0.08) 1px, transparent 0),
+        radial-gradient(rgba(139, 118, 92, 0.05) 1px, transparent 0);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      color: #241E1A;
+    }
+
+    /* Tactile Indie Ledger Cards */
+    .indie-card {
+      background-color: #FBF8F3;
+      border: 1.5px solid #DED5C5;
+      box-shadow: 0 4px 0 #DFD6C5, 0 12px 24px -10px rgba(62, 47, 32, 0.12);
+    }
+
+    /* Creator's Sticky Note */
+    .sticky-note {
+      background: linear-gradient(135deg, #FFF7B2 0%, #FDE88A 100%);
+      border: 1px solid #E8D274;
+      box-shadow: 2px 4px 10px rgba(62, 47, 32, 0.12);
+      transform: rotate(1.8deg);
+    }
+
+    /* Crisp white invoice paper */
+    .thermal-paper {
+      background: #FFFFFF !important;
+      color: #171717;
+      text-shadow: none;
+      position: relative;
+      box-shadow: 0 8px 24px rgba(35, 28, 20, 0.12), 0 0 0 1px #E5E5E5;
+    }
+
+    /* Keep receipt text from being vertically clipped in browser and PNG exports. */
+    #thermal-receipt {
+      line-height: 1.45;
+      overflow: visible !important;
+    }
+    #thermal-receipt .leading-snug,
+    #thermal-receipt .leading-tight {
+      line-height: 1.4 !important;
+    }
+    #rcpt-items-container > div {
+      line-height: 1.45 !important;
+      padding-bottom: 2px;
+    }
+    #rcpt-items-container .text-\[10\.5px\] {
+      line-height: 1.5 !important;
+    }
+    #rcpt-offender,
+    #rcpt-victim {
+      line-height: 1.5 !important;
+      overflow: visible;
+    }
+    .drink-icon { display:inline-flex; align-items:center; justify-content:center; width:1.35em; height:1.35em; vertical-align:middle; }
+    .drink-icon svg, .drink-icon-inline { width:1.35em; height:1.35em; display:inline-block; vertical-align:-0.25em; flex:none; }
+    #rcpt-grand-total .drink-icon-inline { width:1.15em; height:1.15em; }
+    #rcpt-currency-label .drink-icon-inline { width:1em; height:1em; }
+    .receipt-emoji {
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      font-weight: 400;
+      text-shadow: none;
+    }
+
+    /* Keep the white receipt surface clean and untextured. */
+    .thermal-paper::before {
+      content: none;
+    }
+
+    /* Clean boxed status stamp */
+    .rubber-stamp {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #C92A2A;
+      border: 3px solid #C92A2A;
+      box-shadow: inset 0 0 0 1px #C92A2A;
+      border-radius: 4px;
+      padding: 7px 14px;
+      background: #FFFFFF;
+      font-family: 'Space Mono', 'JetBrains Mono', monospace;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transform: rotate(-3deg);
+      opacity: 1;
+      mix-blend-mode: normal;
+      user-select: none;
+      position: relative;
+      -webkit-mask-image: none;
+      mask-image: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    .stamp-pop {
+      animation: stampSlam 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stampSlam {
+      0% { transform: rotate(-3deg) scale(1.35); opacity: 0.2; }
+      65% { transform: rotate(-3deg) scale(0.96); opacity: 1; }
+      100% { transform: rotate(-3deg) scale(1); opacity: 1; }
+    }
+
+    /* CSS Barcode generator look */
+    .receipt-barcode {
+      height: 34px;
+      width: 100%;
+      max-width: 225px;
+      margin: 0 auto;
+      background: repeating-linear-gradient(
+        90deg,
+        #1F1B18 0px, #1F1B18 2px,
+        transparent 2px, transparent 5px,
+        #1F1B18 5px, #1F1B18 9px,
+        transparent 9px, transparent 11px,
+        #1F1B18 11px, #1F1B18 12px,
+        transparent 12px, transparent 16px,
+        #1F1B18 16px, #1F1B18 20px,
+        transparent 20px, transparent 22px,
+        #1F1B18 22px, #1F1B18 23px,
+        transparent 23px, transparent 27px
+      );
+    }
+
+    /* Custom Scrollbar for Warm Desk */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EFE8DB;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C9BFA9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B3A68E;
+    }
+
+    /* Hide number input arrows */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-terracotta/20 selection:text-ink">
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="bg-ink border border-stone-700 text-paper px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+      <span id="toast-icon">✅</span>
+      <span id="toast-msg">Receipt copied to clipboard!</span>
+    </div>
+  </div>
+
+  <!-- Floating Exit Screenshot Mode Button (Hidden by default) -->
+  <button id="exit-screenshot-btn" onclick="toggleScreenshotMode(false)" class="hidden fixed top-5 right-5 z-50 bg-card hover:bg-cardWell text-ink border-2 border-stone-300 px-4 py-2 rounded-full shadow-lg text-sm font-bold flex items-center gap-2 transition active:scale-95">
+    <svg class="w-4 h-4 text-terracotta" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    Exit Preview
+  </button>
+
+  <!-- Main Header Bar -->
+  <header id="app-header" class="border-b border-stone-300/80 bg-card/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-terracotta text-paper flex items-center justify-center text-xl shadow-sm border border-stone-900/10 -rotate-2">
+          🧾
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-ink">The Petty Refund</h1>
+            <span class="font-hand text-base sm:text-lg font-bold text-terracotta -rotate-1">~ emotional accounting ~</span>
+          </div>
+          <p class="text-xs sm:text-sm text-inkMuted">Official emotional accounting for friends who owe you snacks.</p>
+        </div>
+      </div>
+
+      <!-- Creator's Sticky Note + Action Buttons -->
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:block sticky-note px-3 py-1.5 rounded-sm max-w-[260px] text-ink">
+          <p class="font-hand text-sm leading-tight font-bold">
+            📌 "made because someone left me on read for 4 hrs & acted like nothing happened"
+          </p>
+        </div>
+
+        <button onclick="resetAllDefaults()" class="text-xs font-semibold text-inkMuted hover:text-ink px-3 py-2 rounded-xl hover:bg-cardWell transition">
+          Reset
+        </button>
+        <button onclick="toggleScreenshotMode(true)" class="text-xs sm:text-sm font-bold bg-cardWell hover:bg-deskDark text-ink border border-stone-300 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm">
+          <span>📸</span>
+          <span>Screenshot Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main id="main-workspace" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <div id="layout-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- LEFT COLUMN: Human-Made Petty Ledger Builder -->
+      <section id="control-panel" class="lg:col-span-7 space-y-6">
+
+        <!-- Card 1: Who's paying up? -->
+        <div class="indie-card rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-stone-200 pb-3.5">
+            <div>
+              <h2 class="text-base font-extrabold text-ink flex items-center gap-2">
+                <span>1. Who's paying up?</span>
+              </h2>
+              <p class="text-xs text-inkMuted mt-0.5">Name the culprit and pick what snack settles the debt.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-cardWell px-2.5 py-1 rounded-lg border border-stone-300/80">
+              <span class="text-[11px] font-mono font-bold text-inkMuted" id="control-invoice-num">#PTY-2026-084</span>
+              <button onclick="rerollInvoiceNumber()" title="Generate new Case #" class="text-inkMuted hover:text-terracotta transition p-0.5 rounded active:rotate-180 duration-300">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Offender & Victim Inputs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="offender-input" class="block text-xs font-bold text-inkMuted mb-1.5">The Culprit (Friend's Name)</label>
+              <input id="offender-input" type="text" placeholder="e.g., Ananya, Serial Ghoster..." value="Ananya (Serial Ghoster)" oninput="updateMetadata()"
+                class="w-full bg-cardWell/60 border border-stone-300 focus:border-terracotta focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink placeholder-stone-400 outline-none transition" />
+              <p class="mt-1.5 text-xs text-inkMuted">They know what they did.</p>
+            </div>
+            <div>
+              <label for="victim-input" class="block text-xs font-bold text-inkMuted mb-1.5">Signed By (The Victim)</label>
+              <input id="victim-input" type="text" placeholder="e.g., Me, Your Favorite Person..." value="Me (Emotional Victim)" oninput="updateMetadata()"
+                class="w-full bg-cardWell/60 border border-stone-300 focus:border-terracotta focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink placeholder-stone-400 outline-none transition" />
+              <p class="mt-1.5 text-xs text-inkMuted">Surviving purely on iced drinks &amp; spite.</p>
+            </div>
+          </div>
+
+          <!-- Currency Selector Pills -->
+          <div>
+            <label class="block text-xs font-bold text-inkMuted mb-2">Pick Your Compensation Currency</label>
+            <div class="grid grid-cols-3 gap-2.5" id="currency-selector">
+              <button type="button" onclick="setCurrency('chai')" data-currency="chai"
+                class="currency-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all">
+                <span class="text-base sm:text-lg">☕</span>
+                <span>Chai</span>
+              </button>
+              <button type="button" onclick="setCurrency('momos')" data-currency="momos"
+                class="currency-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all">
+                <span class="text-base sm:text-lg">🥟</span>
+                <span>Momos</span>
+              </button>
+              <button type="button" onclick="setCurrency('coffee')" data-currency="coffee"
+                class="currency-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all">
+                <span class="drink-icon" aria-label="bubble tea"><svg viewBox="0 0 28 28" role="img" aria-hidden="true"><path d="M10 3h8l-1 4 3 16a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2l3-16-1-4Z" fill="#F4D7A1" stroke="#6B4632" stroke-width="1.4"/><path d="M11 8h8l2.2 13H8.8L11 8Z" fill="#B87945"/><path d="M13 3h3l2 5h-3Z" fill="#E9B95F" stroke="#6B4632" stroke-width="1"/><path d="M12 16.5a1.2 1.2 0 1 0 0 .1M17 19a1.2 1.2 0 1 0 0 .1M14.5 21a1.2 1.2 0 1 0 0 .1" fill="#33251E" stroke="#33251E" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                <span>Cold Coffee</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: What did they do this time? -->
+        <div class="indie-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3.5">
+            <div>
+              <h2 class="text-base font-extrabold text-ink">2. What did they do this time?</h2>
+              <p class="text-xs text-inkMuted mt-0.5">Tick their crimes, bump the count, or tweak the price.</p>
+            </div>
+            <span id="selected-count-badge" class="text-xs font-mono font-bold bg-cardWell text-terracotta border border-stone-300 px-2.5 py-1 rounded-full">
+              3 crimes selected
+            </span>
+          </div>
+
+          <!-- Quick Roast / Preset Vibes Bar -->
+          <div class="bg-cardWell/75 border border-stone-300/70 rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-inkMuted px-1">Quick Roast:</span>
+            <button type="button" onclick="applyPreset('ghoster')"
+              class="text-xs font-semibold bg-card hover:bg-terracotta hover:text-white text-ink border border-stone-300 px-2.5 py-1 rounded-lg transition active:scale-95">
+              👻 The Ghoster
+            </button>
+            <button type="button" onclick="applyPreset('latecomer')"
+              class="text-xs font-semibold bg-card hover:bg-terracotta hover:text-white text-ink border border-stone-300 px-2.5 py-1 rounded-lg transition active:scale-95">
+              ⏰ The Chronic Latecomer
+            </button>
+            <button type="button" onclick="applyPreset('spoiler')"
+              class="text-xs font-semibold bg-card hover:bg-terracotta hover:text-white text-ink border border-stone-300 px-2.5 py-1 rounded-lg transition active:scale-95">
+              🎬 The Spoiler Menace
+            </button>
+          </div>
+
+          <!-- Dynamic Checklist Container -->
+          <div id="offenses-list" class="space-y-2.5">
+            <!-- Rendered by JavaScript -->
+          </div>
+
+          <!-- Add Custom Offense Form -->
+          <form id="custom-offense-form" class="pt-3 border-t border-stone-200">
+            <label class="block text-xs font-bold text-inkMuted mb-2">+ Add your own petty grievance</label>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input id="custom-title" type="text" aria-label="Custom grievance description" placeholder="e.g., Borrowed my hoodie and never returned it..." required
+                class="flex-1 bg-cardWell/60 border border-stone-300 focus:border-terracotta focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-stone-400 outline-none transition" />
+              <div class="flex gap-2">
+                <div class="relative w-28">
+                  <input id="custom-rate" type="number" aria-label="Custom grievance rate" min="0.5" max="999" step="0.5" value="2" required
+                    class="w-full bg-cardWell/60 border border-stone-300 focus:border-terracotta focus:bg-white rounded-xl pl-3 pr-9 py-2.5 text-sm font-mono font-bold text-ink outline-none transition" />
+                  <span id="custom-rate-emoji" class="absolute right-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none">☕</span>
+                </div>
+                <button type="submit"
+                  class="bg-terracotta hover:bg-terracottaHover text-paper font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition active:scale-95 whitespace-nowrap shadow-sm">
+                  + Add Item
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Card 3: Extra emotional damages -->
+        <div class="indie-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="border-b border-stone-200 pb-3.5">
+            <h2 class="text-base font-extrabold text-ink">3. Extra emotional damages</h2>
+            <p class="text-xs text-inkMuted mt-0.5">Taxes, overthinking fees, and a handwritten P.S. note.</p>
+          </div>
+
+          <!-- Toggle Switches -->
+          <div class="space-y-2.5">
+            <label class="flex items-center justify-between gap-4 p-3 rounded-xl bg-cardWell/60 border border-stone-300/80 cursor-pointer hover:border-stone-400 transition">
+              <div>
+                <div class="text-sm font-bold text-ink">Audacity Tax (+18% GST)</div>
+                <div class="text-xs text-inkMuted">"Greed & Stubbornness Tax" because they acted innocent</div>
+              </div>
+              <input id="toggle-audacity" type="checkbox" checked onchange="renderReceipt()" class="sr-only peer">
+              <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-terracotta relative shrink-0"></div>
+            </label>
+
+            <label class="flex items-center justify-between gap-4 p-3 rounded-xl bg-cardWell/60 border border-stone-300/80 cursor-pointer hover:border-stone-400 transition">
+              <div>
+                <div class="text-sm font-bold text-ink flex items-center gap-1.5">
+                  <span>Overthinking Fee</span>
+                  <span id="overthinking-fee-badge" class="text-xs font-mono font-bold text-terracotta">(+1 ☕)</span>
+                </div>
+                <div class="text-xs text-inkMuted">For replaying the whole conversation in my head at 2 AM</div>
+              </div>
+              <input id="toggle-overthinking" type="checkbox" checked onchange="renderReceipt()" class="sr-only peer">
+              <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-terracotta relative shrink-0"></div>
+            </label>
+          </div>
+
+          <!-- Handwritten Personal Note / Passive-Aggressive P.S. -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="personal-note-input" class="block text-xs font-bold text-inkMuted">
+                Personal Note / Passive-Aggressive P.S. <span class="font-hand text-base text-terracotta">(prints in handwriting!)</span>
+              </label>
+              <span class="text-[11px] text-inkMuted font-mono" id="note-char-count">54/90</span>
+            </div>
+            <input id="personal-note-input" type="text" maxlength="90"
+              value="p.s. don't even think about saying 'next time pakka' :)"
+              placeholder="Write a tiny note at the bottom of the receipt..."
+              oninput="updatePersonalNote()"
+              class="w-full bg-cardWell/60 border border-stone-300 focus:border-terracotta focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink placeholder-stone-400 outline-none transition" />
+          </div>
+        </div>
+
+        <!-- Card 4: Stamp it & send it -->
+        <div class="indie-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="border-b border-stone-200 pb-3.5">
+            <h2 class="text-base font-extrabold text-ink">4. Stamp it & send it</h2>
+            <p class="text-xs text-inkMuted mt-0.5">Slam a red ink stamp onto the bill to make it legally binding*.</p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="stamp-selector">
+            <button type="button" onclick="setStamp('PAYMENT OVERDUE')" data-stamp="PAYMENT OVERDUE"
+              class="stamp-btn px-2.5 py-2.5 rounded-xl border text-[11px] font-mono font-bold tracking-wider transition">
+              PAYMENT OVERDUE
+            </button>
+            <button type="button" onclick="setStamp('NON-NEGOTIABLE')" data-stamp="NON-NEGOTIABLE"
+              class="stamp-btn px-2.5 py-2.5 rounded-xl border text-[11px] font-mono font-bold tracking-wider transition">
+              NON-NEGOTIABLE
+            </button>
+            <button type="button" onclick="setStamp('FINAL NOTICE')" data-stamp="FINAL NOTICE"
+              class="stamp-btn px-2.5 py-2.5 rounded-xl border text-[11px] font-mono font-bold tracking-wider transition">
+              FINAL NOTICE
+            </button>
+            <button type="button" onclick="setStamp('EMOTIONAL DAMAGE')" data-stamp="EMOTIONAL DAMAGE"
+              class="stamp-btn px-2.5 py-2.5 rounded-xl border text-[11px] font-mono font-bold tracking-wider transition">
+              EMOTIONAL DAMAGE
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Live Thermal Receipt Preview -->
+      <section id="preview-column" class="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center">
+        
+        <!-- Preview Label -->
+        <div id="preview-header-bar" class="w-full max-w-[400px] flex items-center justify-between mb-2.5 px-1">
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-inkMuted flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+            Live Till Roll Preview
+          </span>
+          <span class="font-hand text-base font-bold text-terracotta">fresh off the printer ↓</span>
+        </div>
+
+        <!-- THE THERMAL RECEIPT CONTAINER (Captured by html2canvas) -->
+        <div id="receipt-capture-wrapper" class="w-full max-w-[400px] p-2.5 sm:p-3.5 rounded-2xl bg-desk">
+          <div id="thermal-receipt" class="thermal-paper w-full font-receipt text-ink select-text overflow-hidden">
+            
+            <!-- Top Serrated Edge (SVG Sawtooth) -->
+            <div class="w-full h-3 bg-desk overflow-hidden leading-none">
+              <svg class="w-full h-3 block" viewBox="0 0 400 12" preserveAspectRatio="none">
+                <polygon fill="#FFFFFF" points="0,12 0,6 10,0 20,12 30,0 40,12 50,0 60,12 70,0 80,12 90,0 100,12 110,0 120,12 130,0 140,12 150,0 160,12 170,0 180,12 190,0 200,12 210,0 220,12 230,0 240,12 250,0 260,12 270,0 280,12 290,0 300,12 310,0 320,12 330,0 340,12 350,0 360,12 370,0 380,12 390,0 400,12"/>
+              </svg>
+            </div>
+
+            <!-- Receipt Inner Padding -->
+            <div class="px-5 sm:px-6 pt-3 pb-4 space-y-3 relative">
+              
+              <!-- Receipt Header -->
+              <div class="text-center space-y-1">
+                <div class="text-[11px] font-bold tracking-[0.18em] text-stone-600">*** PETTY CLAIMS BUREAU ***</div>
+                <h3 class="text-base sm:text-[17px] font-bold leading-tight tracking-tight uppercase">
+                  OFFICIAL EMOTIONAL<br/>COMPENSATION INVOICE
+                </h3>
+                <p class="text-[11px] text-stone-600">Dept. of Unreturned Texts & Audacity</p>
+              </div>
+
+              <!-- Dashed Divider -->
+              <div class="border-t border-dashed border-stone-400"></div>
+
+              <!-- Metadata Block -->
+              <div class="text-xs space-y-1 leading-snug">
+                <div class="flex justify-between">
+                  <span class="text-stone-600">CASE NO:</span>
+                  <span class="font-bold" id="rcpt-invoice-num">#PTY-2026-084</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-stone-600">PRINTED:</span>
+                  <span id="rcpt-datetime">12 DEC 2026 04:26 PM</span>
+                </div>
+                <div class="flex justify-between pt-1">
+                  <span class="text-stone-600">CULPRIT:</span>
+                  <span class="font-bold uppercase text-right min-w-0 max-w-[65%] break-words" id="rcpt-offender">ANANYA (SERIAL GHOSTER)</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-stone-600">VICTIM:</span>
+                  <span class="font-bold uppercase text-right min-w-0 max-w-[65%] break-words" id="rcpt-victim">ME (EMOTIONAL VICTIM)</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-stone-600">PAYABLE IN:</span>
+                  <span class="font-bold uppercase" id="rcpt-currency-label">CHAI ☕</span>
+                </div>
+              </div>
+
+              <!-- Dashed Divider -->
+              <div class="border-t border-dashed border-stone-400"></div>
+
+              <!-- Table Header -->
+              <div class="flex justify-between text-[11px] font-bold text-stone-600 tracking-wider">
+                <span>QTY x GRIEVANCE</span>
+                <span>TOLL</span>
+              </div>
+
+              <!-- Itemized Line Items -->
+              <div id="rcpt-items-container" class="space-y-2.5 text-xs">
+                <!-- Populated dynamically -->
+              </div>
+
+              <!-- Dashed Divider -->
+              <div class="border-t border-dashed border-stone-400"></div>
+
+              <!-- Subtotals & Taxes -->
+              <div class="space-y-1 text-xs relative">
+                <div class="flex justify-between">
+                  <span class="text-stone-700">SUBTOTAL</span>
+                  <span class="font-bold" id="rcpt-subtotal">0 Chai</span>
+                </div>
+                <div id="rcpt-audacity-row" class="flex justify-between">
+                  <span class="text-stone-700">AUDACITY TAX (18% GST)</span>
+                  <span id="rcpt-audacity-amt">0 Chai</span>
+                </div>
+                <div id="rcpt-overthinking-row" class="flex justify-between">
+                  <span class="text-stone-700">OVERTHINKING FEE</span>
+                  <span id="rcpt-overthinking-amt">1 Chai</span>
+                </div>
+
+                <!-- Double Dashed Divider -->
+                <div class="border-t-2 border-double border-stone-800 my-2 pt-2"></div>
+
+                <!-- GRAND TOTAL -->
+                <div class="flex items-baseline justify-between pt-0.5 pb-1">
+                  <span class="text-sm font-bold tracking-tight">TOTAL DUE</span>
+                  <span class="text-lg sm:text-xl font-bold tracking-tight" id="rcpt-grand-total">0 ☕ CHAI</span>
+                </div>
+
+                <!-- Currency Flavor Text -->
+                <div class="text-[10.5px] text-stone-600 italic text-right" id="rcpt-currency-flavor">
+                  *Settled in hot masala chai, no excuses.
+                </div>
+
+                <!-- Angled Red Rubber Stamp -->
+                <div class="flex justify-end pr-1 pt-2 pb-1">
+                  <div id="rcpt-stamp" class="rubber-stamp text-xs sm:text-sm">
+                    PAYMENT OVERDUE
+                  </div>
+                </div>
+              </div>
+
+              <!-- Handwritten Personal P.S. Note -->
+              <div id="rcpt-note-wrapper" class="pt-1 pb-0.5 px-1">
+                <p id="rcpt-personal-note" class="font-hand text-xl sm:text-[22px] leading-snug text-stone-800 -rotate-1">
+                  p.s. don't even think about saying 'next time pakka' :)
+                </p>
+              </div>
+
+              <!-- Perforated Tear-Off Stub Line -->
+              <div class="relative py-1 flex items-center justify-center">
+                <div class="w-full border-t border-dashed border-stone-400"></div>
+                <span class="bg-white px-2 text-[9px] tracking-[0.2em] text-stone-500 uppercase">✂ tear-off stub</span>
+              </div>
+
+              <!-- Barcode & Bottom Scribble -->
+              <div class="text-center space-y-2 pt-0.5">
+                <div class="receipt-barcode" aria-hidden="true"></div>
+                <div class="text-[10px] tracking-[0.22em] text-stone-600" id="rcpt-barcode-num">*PTY202608499*</div>
+                
+                <p class="text-[10px] leading-relaxed text-stone-600 px-1">
+                  Unpaid balances accrue 10% daily interest in passive-aggressive memes & delayed replies.
+                </p>
+
+                <div class="pt-0.5 text-[11px] font-bold tracking-widest uppercase flex items-center justify-center gap-1.5">
+                  <span>*** THANKS FOR NOTHING ***</span>
+                  <span class="font-hand text-base lowercase font-bold text-terracotta">☺</span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Bottom Serrated Edge (SVG Sawtooth) -->
+            <div class="w-full h-3 bg-desk overflow-hidden leading-none">
+              <svg class="w-full h-3 block" viewBox="0 0 400 12" preserveAspectRatio="none">
+                <polygon fill="#FFFFFF" points="0,0 0,6 10,12 20,0 30,12 40,0 50,12 60,0 70,12 80,0 90,12 100,0 110,12 120,0 130,12 140,0 150,12 160,0 170,12 180,0 190,12 200,0 210,12 220,0 230,12 240,0 250,12 260,0 270,12 280,0 290,12 300,0 310,12 320,0 330,12 340,0 350,12 360,0 370,12 380,0 390,12 400,0"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export & Action Buttons Below Receipt -->
+        <div id="export-actions" class="w-full max-w-[400px] mt-4 space-y-2.5">
+          <button id="download-png-btn" onclick="downloadReceiptPNG()"
+            class="w-full bg-terracotta hover:bg-terracottaHover text-paper font-extrabold text-sm py-3.5 px-5 rounded-xl shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Download Receipt (PNG)</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="copyReceiptText()"
+              class="bg-card hover:bg-cardWell text-ink border border-stone-300 font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-sm">
+              <span>📋</span>
+              <span>Copy Text Receipt</span>
+            </button>
+            <button onclick="toggleScreenshotMode(true)"
+              class="bg-card hover:bg-cardWell text-ink border border-stone-300 font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-sm">
+              <span>📱</span>
+              <span>Screenshot Mode</span>
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // STATE & DATA CONFIGURATION
+    // =========================================================================
+    const CURRENCIES = {
+      chai: {
+        id: 'chai',
+        singular: 'Chai',
+        plural: 'Chai',
+        totalSingular: 'CHAI',
+        totalPlural: 'CHAI',
+        emoji: '☕',
+        overthinkingFee: 1,
+        flavorText: '*Settled in hot masala chai, no excuses.'
+      },
+      momos: {
+        id: 'momos',
+        singular: 'Plate Momos',
+        plural: 'Plates Momos',
+        short: 'Momos',
+        totalSingular: 'MOMOS',
+        totalPlural: 'MOMOS',
+        emoji: '🥟',
+        overthinkingFee: 1,
+        flavorText: '*Full plate steamed/fried, spicy chutney mandatory.'
+      },
+      coffee: {
+        id: 'coffee',
+        singular: 'Cold Coffee',
+        plural: 'Cold Coffees',
+        short: 'Cold Coffee',
+        totalSingular: 'COLD COFFEE',
+        totalPlural: 'COLD COFFEES',
+        emoji: '🧋',
+        overthinkingFee: 1,
+        flavorText: '*Thick cold coffee with ice cream, non-negotiable.'
+      }
+    };
+
+    const INITIAL_OFFENSES = [
+      {
+        id: 'read-4hr',
+        title: 'Left me on read (4+ hrs) while active on IG',
+        subtitle: 'Saw your story 12 mins ago btw',
+        checked: true,
+        qty: 1,
+        rate: 2
+      },
+      {
+        id: 'wait-outside',
+        title: 'Made me wait outside ("reaching in 2 mins")',
+        subtitle: 'Pretending to tie my shoelaces for 20 mins',
+        checked: true,
+        qty: 1,
+        rate: 3
+      },
+      {
+        id: 'spoiler',
+        title: 'Spoiled a show I was literally watching',
+        subtitle: 'Unforgivable plot-twist treason',
+        checked: false,
+        qty: 1,
+        rate: 5
+      },
+      {
+        id: 'plan-soon',
+        title: 'Said "let\'s plan soon" & vanished',
+        subtitle: 'Calendar ghosting & false hope',
+        checked: false,
+        qty: 1,
+        rate: 2
+      },
+      {
+        id: 'sent-k',
+        title: 'Sent "k." after my whole paragraph',
+        subtitle: 'Dry-texting emotional trauma',
+        checked: true,
+        qty: 1,
+        rate: 3
+      },
+      {
+        id: 'cancel-plans',
+        title: 'Cancelled plans 15 mins before meeting',
+        subtitle: 'Already wore my good outfit surcharge',
+        checked: false,
+        qty: 1,
+        rate: 4
+      },
+      {
+        id: 'ate-best-part',
+        title: 'Took a bite & ate the best part',
+        subtitle: 'Grand larceny of the center bite',
+        checked: false,
+        qty: 1,
+        rate: 2
+      },
+      {
+        id: 'next-episode',
+        title: 'Watched the next episode without me',
+        subtitle: 'Blatant betrayal of our watch pact',
+        checked: false,
+        qty: 1,
+        rate: 4
+      }
+    ];
+
+    const QUICK_ROAST_PRESETS = {
+      ghoster: {
+        label: '👻 The Ghoster',
+        ids: ['read-4hr', 'plan-soon', 'sent-k'],
+        stamp: 'FINAL NOTICE',
+        note: "p.s. blinking twice if your Wi-Fi only works for reels :)"
+      },
+      latecomer: {
+        label: '⏰ The Chronic Latecomer',
+        ids: ['wait-outside', 'cancel-plans'],
+        stamp: 'PAYMENT OVERDUE',
+        note: "p.s. 'on my way' does NOT mean still in the shower!"
+      },
+      spoiler: {
+        label: '🎬 The Spoiler Menace',
+        ids: ['spoiler', 'next-episode', 'ate-best-part'],
+        stamp: 'EMOTIONAL DAMAGE',
+        note: "p.s. you owe me snacks AND memory erasure."
+      }
+    };
+
+    let state = {
+      invoiceNum: '#PTY-2026-084',
+      offender: 'Ananya (Serial Ghoster)',
+      victim: 'Me (Emotional Victim)',
+      currency: 'chai',
+      stamp: 'PAYMENT OVERDUE',
+      personalNote: "p.s. don't even think about saying 'next time pakka' :)",
+      offenses: JSON.parse(JSON.stringify(INITIAL_OFFENSES))
+    };
+
+    // =========================================================================
+    // INITIALIZATION & LIVE CLOCK
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateReceiptDateTime();
+      setInterval(updateReceiptDateTime, 30000);
+      updateCurrencyStyles();
+      updateStampStyles();
+      updateMetadata();
+      updatePersonalNote();
+      renderOffensesChecklist();
+      renderReceipt();
+
+      const customOffenseForm = document.getElementById('custom-offense-form');
+      if (customOffenseForm) {
+        customOffenseForm.addEventListener('submit', addCustomOffense);
+      }
+    });
+
+    function updateReceiptDateTime() {
+      const now = new Date();
+      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = months[now.getMonth()];
+      const year = now.getFullYear();
+      let hours = now.getHours();
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12 || 12;
+      const formatted = `${day} ${month} ${year} ${String(hours).padStart(2, '0')}:${mins} ${ampm}`;
+      document.getElementById('rcpt-datetime').textContent = formatted;
+    }
+
+    // =========================================================================
+    // TOAST NOTIFICATION HELPER
+    // =========================================================================
+    let toastTimeout;
+    function showToast(message, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = message;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // METADATA, QUICK ROASTS, CURRENCY, NOTE & STAMP CONTROLS
+    // =========================================================================
+    function rerollInvoiceNumber() {
+      const randomNum = Math.floor(100 + Math.random() * 900);
+      const year = new Date().getFullYear();
+      state.invoiceNum = `#PTY-${year}-${randomNum}`;
+      document.getElementById('control-invoice-num').textContent = state.invoiceNum;
+      document.getElementById('rcpt-invoice-num').textContent = state.invoiceNum;
+      document.getElementById('rcpt-barcode-num').textContent = `*PTY${year}${randomNum}99*`;
+    }
+
+    function updateMetadata() {
+      const offenderVal = document.getElementById('offender-input').value.trim();
+      const victimVal = document.getElementById('victim-input').value.trim();
+      state.offender = offenderVal || 'THE CULPRIT';
+      state.victim = victimVal || 'ANONYMOUS VICTIM';
+      document.getElementById('rcpt-offender').textContent = state.offender;
+      document.getElementById('rcpt-victim').textContent = state.victim;
+    }
+
+    function updatePersonalNote() {
+      const input = document.getElementById('personal-note-input');
+      const val = input.value;
+      state.personalNote = val;
+      document.getElementById('note-char-count').textContent = `${val.length}/90`;
+
+      const noteWrapper = document.getElementById('rcpt-note-wrapper');
+      const noteDisplay = document.getElementById('rcpt-personal-note');
+
+      if (val.trim().length === 0) {
+        noteWrapper.classList.add('hidden');
+      } else {
+        noteWrapper.classList.remove('hidden');
+        noteDisplay.textContent = val;
+      }
+    }
+
+    function applyPreset(presetKey) {
+      const preset = QUICK_ROAST_PRESETS[presetKey];
+      if (!preset) return;
+
+      state.offenses.forEach(item => {
+        item.checked = preset.ids.includes(item.id);
+        if (item.checked && item.qty < 1) item.qty = 1;
+      });
+
+      document.getElementById('personal-note-input').value = preset.note;
+      updatePersonalNote();
+      setStamp(preset.stamp);
+      renderOffensesChecklist();
+      renderReceipt();
+      showToast(`Loaded "${preset.label}" roast combo!`, '🔥');
+    }
+
+    function currencyIconMarkup(curr) {
+      if (curr.id === 'coffee') {
+        return `<svg class="drink-icon-inline" viewBox="0 0 28 28" role="img" aria-label="bubble tea"><path d="M10 3h8l-1 4 3 16a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2l3-16-1-4Z" fill="#F4D7A1" stroke="#6B4632" stroke-width="1.4"/><path d="M11 8h8l2.2 13H8.8L11 8Z" fill="#B87945"/><path d="M13 3h3l2 5h-3Z" fill="#E9B95F" stroke="#6B4632" stroke-width="1"/><g fill="#33251E"><circle cx="12" cy="16.5" r="1.2"/><circle cx="17" cy="19" r="1.2"/><circle cx="14.5" cy="21" r="1.2"/></g></svg>`;
+      }
+      return `<span class="receipt-emoji">${curr.emoji}</span>`;
+    }
+
+    function setCurrency(currencyKey) {
+      state.currency = currencyKey;
+      const curr = CURRENCIES[currencyKey];
+      document.getElementById('custom-rate-emoji').innerHTML = currencyIconMarkup(curr);
+      document.getElementById('overthinking-fee-badge').innerHTML = `(+${curr.overthinkingFee} ${currencyIconMarkup(curr)})`;
+      document.getElementById('rcpt-currency-flavor').textContent = curr.flavorText;
+      updateCurrencyStyles();
+      renderOffensesChecklist();
+      renderReceipt();
+    }
+
+    function updateCurrencyStyles() {
+      document.querySelectorAll('.currency-btn').forEach(btn => {
+        const isSelected = btn.dataset.currency === state.currency;
+        if (isSelected) {
+          btn.className = 'currency-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-terracotta bg-terracotta/10 text-terracotta text-xs sm:text-sm font-extrabold shadow-sm transition-all';
+        } else {
+          btn.className = 'currency-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-stone-300 bg-cardWell/60 text-inkMuted hover:text-ink hover:border-stone-400 text-xs sm:text-sm font-bold transition-all';
+        }
+      });
+    }
+
+    function setStamp(stampText) {
+      state.stamp = stampText;
+      const stampEl = document.getElementById('rcpt-stamp');
+      stampEl.textContent = stampText;
+      stampEl.classList.remove('stamp-pop');
+      void stampEl.offsetWidth;
+      stampEl.classList.add('stamp-pop');
+      updateStampStyles();
+    }
+
+    function updateStampStyles() {
+      document.querySelectorAll('.stamp-btn').forEach(btn => {
+        const isSelected = btn.dataset.stamp === state.stamp;
+        if (isSelected) {
+          btn.className = 'stamp-btn px-2.5 py-2.5 rounded-xl border-2 border-stampRed bg-red-50 text-stampRed text-[11px] font-mono font-extrabold tracking-wider transition shadow-sm';
+        } else {
+          btn.className = 'stamp-btn px-2.5 py-2.5 rounded-xl border border-stone-300 bg-cardWell/60 text-inkMuted hover:text-ink hover:border-stone-400 text-[11px] font-mono font-bold tracking-wider transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // CHECKLIST RENDERING & INTERACTIONS
+    // =========================================================================
+    function renderOffensesChecklist() {
+      const container = document.getElementById('offenses-list');
+      const curr = CURRENCIES[state.currency];
+      container.innerHTML = '';
+
+      state.offenses.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = `p-3 rounded-xl border transition-all ${
+          item.checked
+            ? 'bg-white border-terracotta/60 shadow-sm'
+            : 'bg-cardWell/45 border-stone-200/90 hover:bg-cardWell/80'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-start gap-3">
+            <!-- Custom Styled Checkbox -->
+            <button type="button" onclick="toggleOffense(${index})" aria-label="Select ${escapeHTML(item.title)}"
+              class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition ${
+                item.checked
+                  ? 'bg-terracotta border-terracotta text-paper'
+                  : 'border-stone-400 bg-card hover:border-terracotta'
+              }">
+              ${item.checked ? '<svg class="w-3.5 h-3.5 stroke-[3]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </button>
+
+            <!-- Offense Title & Snarky Subtitle -->
+            <div class="flex-1 min-w-0 cursor-pointer" onclick="toggleOffense(${index})">
+              <div class="text-sm font-bold text-ink leading-snug">${escapeHTML(item.title)}</div>
+              <div class="text-xs text-inkMuted mt-0.5 truncate">${escapeHTML(item.subtitle)}</div>
+            </div>
+
+            <!-- Quantity Stepper & Editable Unit Rate -->
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <!-- Qty Stepper -->
+              <div class="flex items-center bg-cardWell border border-stone-300 rounded-lg overflow-hidden">
+                <button type="button" onclick="changeQty(${index}, -1)" class="w-7 h-7 flex items-center justify-center text-inkMuted hover:text-ink hover:bg-deskDark transition font-extrabold">-</button>
+                <span class="w-7 text-center text-xs font-mono font-bold text-ink">${item.qty}</span>
+                <button type="button" onclick="changeQty(${index}, 1)" class="w-7 h-7 flex items-center justify-center text-inkMuted hover:text-ink hover:bg-deskDark transition font-extrabold">+</button>
+              </div>
+
+              <!-- Editable Price Input -->
+              <div class="relative flex items-center">
+                <input type="number" min="0.5" max="999" step="0.5" value="${item.rate}"
+                  aria-label="Unit rate for ${escapeHTML(item.title)}"
+                  onchange="updateRate(${index}, this.value, this)"
+                  oninput="updateRate(${index}, this.value)"
+                  class="w-16 bg-cardWell border border-stone-300 focus:border-terracotta focus:bg-white rounded-lg pl-2 pr-6 py-1 text-xs font-mono font-extrabold text-terracotta text-right outline-none" />
+                <span class="absolute right-1.5 text-xs pointer-events-none">${currencyIconMarkup(curr)}</span>
+              </div>
+
+              ${item.isCustom ? `
+                <button type="button" onclick="removeCustomOffense(${index})" title="Remove custom grievance"
+                  class="text-stone-400 hover:text-stampRed p-1 rounded transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      const activeCount = state.offenses.filter(o => o.checked).length;
+      document.getElementById('selected-count-badge').textContent = `${activeCount} ${activeCount === 1 ? 'crime' : 'crimes'} selected`;
+    }
+
+    function toggleOffense(index) {
+      state.offenses[index].checked = !state.offenses[index].checked;
+      renderOffensesChecklist();
+      renderReceipt();
+    }
+
+    function changeQty(index, delta) {
+      const nextQty = state.offenses[index].qty + delta;
+      if (nextQty < 1) return;
+      state.offenses[index].qty = nextQty;
+      if (!state.offenses[index].checked) {
+        state.offenses[index].checked = true;
+      }
+      renderOffensesChecklist();
+      renderReceipt();
+    }
+
+    function updateRate(index, val, inputEl = null) {
+      const raw = String(val).trim();
+      const parsed = Number(raw);
+
+      if (raw === '' || !Number.isFinite(parsed)) {
+        if (inputEl) inputEl.value = formatNumber(state.offenses[index].rate);
+        return;
+      }
+
+      // While typing, update only valid values; on blur, snap to the allowed
+      // 0.5-step range so the preview and input can never contain invalid rates.
+      if (inputEl) {
+        const normalized = Math.min(999, Math.max(0.5, Math.round(parsed * 2) / 2));
+        state.offenses[index].rate = Number(normalized.toFixed(1));
+        inputEl.value = formatNumber(state.offenses[index].rate);
+      } else {
+        if (parsed < 0.5 || parsed > 999) return;
+        state.offenses[index].rate = parsed;
+      }
+
+      renderReceipt();
+    }
+
+    function addCustomOffense(event) {
+      if (event) event.preventDefault();
+
+      const titleInput = document.getElementById('custom-title');
+      const rateInput = document.getElementById('custom-rate');
+
+      if (!titleInput || !rateInput) {
+        console.error('Custom grievance form inputs were not found.');
+        showToast('Could not find the custom grievance fields.', '⚠️');
+        return;
+      }
+
+      const title = titleInput.value.trim();
+      const rawRate = rateInput.value.trim();
+      const parsedRate = Number(rawRate);
+
+      if (!title) {
+        showToast('Please enter a grievance first.', '⚠️');
+        titleInput.focus();
+        return;
+      }
+
+      if (rawRate === '' || !Number.isFinite(parsedRate) || parsedRate < 0.5 || parsedRate > 999) {
+        showToast('Enter a rate between 0.5 and 999.', '⚠️');
+        rateInput.focus();
+        return;
+      }
+
+      const rate = Number((Math.round(parsedRate * 2) / 2).toFixed(1));
+
+      const newItemId = 'custom-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      try {
+        state.offenses.push({
+          id: newItemId,
+          title: title,
+          subtitle: 'Custom grievance filed by claimant',
+          checked: true,
+          qty: 1,
+          rate: rate,
+          isCustom: true
+        });
+
+        renderOffensesChecklist();
+        renderReceipt();
+
+        titleInput.value = '';
+        rateInput.value = '2';
+        titleInput.focus();
+        showToast('Added your petty grievance to the bill!', '🧾');
+      } catch (error) {
+        console.error('Unable to add custom grievance:', error);
+        // Roll back the new item if the UI could not be refreshed.
+        state.offenses = state.offenses.filter(item => item.id !== newItemId);
+        renderOffensesChecklist();
+        renderReceipt();
+        showToast('Could not add that grievance. Please try again.', '⚠️');
+      }
+    }
+
+    function removeCustomOffense(index) {
+      state.offenses.splice(index, 1);
+      renderOffensesChecklist();
+      renderReceipt();
+    }
+
+    // =========================================================================
+    // RECEIPT LIVE RENDERER & CALCULATIONS
+    // =========================================================================
+    function formatNumber(num) {
+      return Number.isInteger(num) ? num.toString() : num.toFixed(1).replace(/\.0$/, '');
+    }
+
+    function renderReceipt() {
+      const curr = CURRENCIES[state.currency];
+      const shortUnit = curr.short || curr.singular;
+      document.getElementById('rcpt-currency-label').innerHTML = `${shortUnit.toUpperCase()} ${currencyIconMarkup(curr)}`;
+      document.getElementById('rcpt-currency-flavor').textContent = curr.flavorText;
+
+      const itemsContainer = document.getElementById('rcpt-items-container');
+      itemsContainer.innerHTML = '';
+
+      const selectedItems = state.offenses.filter(item => item.checked);
+      let subtotal = 0;
+
+      if (selectedItems.length === 0) {
+        itemsContainer.innerHTML = `
+          <div class="text-center py-4 text-stone-500 italic text-xs">
+            No crimes ticked yet. Are they actually innocent?!
+          </div>
+        `;
+      } else {
+        selectedItems.forEach(item => {
+          const lineTotal = item.qty * item.rate;
+          subtotal += lineTotal;
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'leading-normal py-0.5';
+          itemEl.innerHTML = `
+            <div class="flex justify-between items-start gap-2">
+              <span class="min-w-0 flex-1 break-words font-bold text-ink leading-relaxed">${item.qty} x ${escapeHTML(item.title)}</span>
+              <span class="shrink-0 font-bold whitespace-nowrap">${formatNumber(lineTotal)} ${shortUnit}</span>
+            </div>
+            <div class="flex justify-between items-start gap-2 text-[10.5px] leading-relaxed text-stone-600 pl-4">
+              <span class="min-w-0 flex-1 break-words pr-2">${escapeHTML(item.subtitle)}</span>
+              <span class="shrink-0 whitespace-nowrap">@ ${formatNumber(item.rate)}/${shortUnit}</span>
+            </div>
+          `;
+          itemsContainer.appendChild(itemEl);
+        });
+      }
+
+      // Surcharges
+      const hasAudacityTax = document.getElementById('toggle-audacity').checked;
+      const hasOverthinkingFee = document.getElementById('toggle-overthinking').checked;
+
+      const audacityAmt = hasAudacityTax ? Math.round(subtotal * 0.18 * 10) / 10 : 0;
+      const overthinkingAmt = hasOverthinkingFee ? curr.overthinkingFee : 0;
+
+      const grandTotal = Math.round((subtotal + audacityAmt + overthinkingAmt) * 10) / 10;
+
+      // Update Summary Rows
+      document.getElementById('rcpt-subtotal').textContent = `${formatNumber(subtotal)} ${shortUnit}`;
+
+      const audacityRow = document.getElementById('rcpt-audacity-row');
+      if (hasAudacityTax) {
+        audacityRow.classList.remove('hidden');
+        document.getElementById('rcpt-audacity-amt').textContent = `${formatNumber(audacityAmt)} ${shortUnit}`;
+      } else {
+        audacityRow.classList.add('hidden');
+      }
+
+      const overthinkingRow = document.getElementById('rcpt-overthinking-row');
+      if (hasOverthinkingFee) {
+        overthinkingRow.classList.remove('hidden');
+        document.getElementById('rcpt-overthinking-amt').textContent = `${formatNumber(overthinkingAmt)} ${shortUnit}`;
+      } else {
+        overthinkingRow.classList.add('hidden');
+      }
+
+      // Grand Total
+      const unitDisplay = grandTotal === 1 ? (curr.totalSingular || curr.singular.toUpperCase()) : (curr.totalPlural || curr.plural.toUpperCase());
+      document.getElementById('rcpt-grand-total').innerHTML = `${formatNumber(grandTotal)} ${currencyIconMarkup(curr)} ${unitDisplay}`;
+    }
+
+    // =========================================================================
+    // EXPORT, SCREENSHOT MODE & CLIPBOARD SUMMARY
+    // =========================================================================
+    function toggleScreenshotMode(enable) {
+      const header = document.getElementById('app-header');
+      const controlPanel = document.getElementById('control-panel');
+      const previewHeader = document.getElementById('preview-header-bar');
+      const exportActions = document.getElementById('export-actions');
+      const exitBtn = document.getElementById('exit-screenshot-btn');
+      const layoutGrid = document.getElementById('layout-grid');
+      const previewCol = document.getElementById('preview-column');
+
+      if (enable) {
+        header.classList.add('hidden');
+        controlPanel.classList.add('hidden');
+        previewHeader.classList.add('hidden');
+        exportActions.classList.add('hidden');
+        exitBtn.classList.remove('hidden');
+        layoutGrid.classList.remove('grid', 'lg:grid-cols-12');
+        layoutGrid.classList.add('flex', 'justify-center', 'items-center', 'min-h-[88vh]');
+        previewCol.classList.remove('lg:col-span-5', 'lg:sticky', 'lg:top-24');
+        previewCol.classList.add('w-full', 'max-w-md');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        header.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        previewHeader.classList.remove('hidden');
+        exportActions.classList.remove('hidden');
+        exitBtn.classList.add('hidden');
+        layoutGrid.classList.add('grid', 'lg:grid-cols-12');
+        layoutGrid.classList.remove('flex', 'justify-center', 'items-center', 'min-h-[88vh]');
+        previewCol.classList.add('lg:col-span-5', 'lg:sticky', 'lg:top-24');
+        previewCol.classList.remove('w-full', 'max-w-md');
+      }
+    }
+
+    async function downloadReceiptPNG() {
+      const btn = document.getElementById('download-png-btn');
+      const originalHTML = btn.innerHTML;
+      btn.innerHTML = `<span class="animate-spin">⏳</span> <span>Printing Receipt...</span>`;
+      btn.disabled = true;
+
+      try {
+        if (typeof html2canvas !== 'function') {
+          throw new Error('The PNG export library did not load.');
+        }
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        const target = document.getElementById('receipt-capture-wrapper');
+        const canvas = await html2canvas(target, {
+          scale: 3,
+          backgroundColor: '#FFFFFF',
+          useCORS: true,
+          logging: false,
+          onclone: (clonedDoc) => {
+            const captureWrapper = clonedDoc.getElementById('receipt-capture-wrapper');
+            if (captureWrapper) captureWrapper.style.backgroundColor = '#FFFFFF';
+            const receipt = clonedDoc.getElementById('thermal-receipt');
+            if (receipt) {
+              receipt.style.overflow = 'visible';
+              receipt.style.lineHeight = '1.45';
+            }
+            clonedDoc.querySelectorAll('#rcpt-items-container > div').forEach(row => {
+              row.style.lineHeight = '1.45';
+              row.style.paddingBottom = '2px';
+            });
+          }
+        });
+
+        const link = document.createElement('a');
+        const cleanName = (state.offender || 'friend').toLowerCase().replace(/[^a-z0-9]/g, '-');
+        link.download = `petty-invoice-${cleanName}-${state.invoiceNum.replace('#', '')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        showToast('Receipt PNG saved! Go collect your snacks.', '📸');
+      } catch (err) {
+        console.error('PNG generation failed:', err);
+        showToast('Could not generate PNG. Try Screenshot Mode!', '⚠️');
+      } finally {
+        btn.innerHTML = originalHTML;
+        btn.disabled = false;
+      }
+    }
+
+    async function copyReceiptText() {
+      const curr = CURRENCIES[state.currency];
+      const shortUnit = curr.short || curr.singular;
+      const selectedItems = state.offenses.filter(o => o.checked);
+      const hasAudacityTax = document.getElementById('toggle-audacity').checked;
+      const hasOverthinkingFee = document.getElementById('toggle-overthinking').checked;
+
+      let subtotal = 0;
+      const lines = [
+        `*** PETTY CLAIMS BUREAU ***`,
+        `OFFICIAL EMOTIONAL COMPENSATION INVOICE`,
+        `Case No: ${state.invoiceNum}`,
+        `Culprit: ${state.offender.toUpperCase()}`,
+        `Victim: ${state.victim.toUpperCase()}`,
+        `------------------------------------`
+      ];
+
+      if (selectedItems.length === 0) {
+        lines.push(`(No crimes billed)`);
+      } else {
+        selectedItems.forEach(item => {
+          const lineTotal = item.qty * item.rate;
+          subtotal += lineTotal;
+          lines.push(`${item.qty}x ${item.title} — ${formatNumber(lineTotal)} ${shortUnit}`);
+        });
+      }
+
+      const audacityAmt = hasAudacityTax ? Math.round(subtotal * 0.18 * 10) / 10 : 0;
+      const overthinkingAmt = hasOverthinkingFee ? curr.overthinkingFee : 0;
+      const grandTotal = Math.round((subtotal + audacityAmt + overthinkingAmt) * 10) / 10;
+
+      lines.push(`------------------------------------`);
+      lines.push(`Subtotal: ${formatNumber(subtotal)} ${shortUnit}`);
+      if (hasAudacityTax) lines.push(`Audacity Tax (18% GST): ${formatNumber(audacityAmt)} ${shortUnit}`);
+      if (hasOverthinkingFee) lines.push(`Overthinking Fee: ${formatNumber(overthinkingAmt)} ${shortUnit}`);
+      lines.push(`TOTAL DUE: ${formatNumber(grandTotal)} ${curr.emoji} ${shortUnit.toUpperCase()}`);
+      lines.push(`STATUS: [${state.stamp}]`);
+      if (state.personalNote.trim()) {
+        lines.push(`Note: "${state.personalNote.trim()}"`);
+      }
+      lines.push(`------------------------------------`);
+      lines.push(`Settle promptly to avoid passive-aggressive memes.`);
+
+      const formattedText = lines.join('\n');
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(formattedText);
+        } else {
+          const textarea = document.createElement('textarea');
+          textarea.value = formattedText;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          textarea.style.pointerEvents = 'none';
+          document.body.appendChild(textarea);
+          textarea.select();
+          const copied = document.execCommand('copy');
+          textarea.remove();
+          if (!copied) throw new Error('Clipboard copy was blocked.');
+        }
+        showToast('Receipt text copied—paste it in chat!', '📋');
+      } catch (e) {
+        console.error('Clipboard copy failed:', e);
+        showToast('Could not copy automatically. Please try Screenshot Mode.', '⚠️');
+      }
+    }
+
+    function resetAllDefaults() {
+      state.offender = 'Ananya (Serial Ghoster)';
+      state.victim = 'Me (Emotional Victim)';
+      state.currency = 'chai';
+      state.stamp = 'PAYMENT OVERDUE';
+      state.personalNote = "p.s. don't even think about saying 'next time pakka' :)";
+      state.offenses = JSON.parse(JSON.stringify(INITIAL_OFFENSES));
+
+      document.getElementById('offender-input').value = state.offender;
+      document.getElementById('victim-input').value = state.victim;
+      document.getElementById('personal-note-input').value = state.personalNote;
+      document.getElementById('custom-title').value = '';
+      document.getElementById('custom-rate').value = '2';
+      document.getElementById('toggle-audacity').checked = true;
+      document.getElementById('toggle-overthinking').checked = true;
+
+      rerollInvoiceNumber();
+      updateMetadata();
+      updatePersonalNote();
+      setCurrency('chai');
+      setStamp('PAYMENT OVERDUE');
+      showToast('Reset back to fresh desk state!', '🔄');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
